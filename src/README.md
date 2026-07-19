@@ -1,64 +1,70 @@
 # Cashflow
 
-A personal expense tracker built for Android, designed around one idea: **make your spending visible so you make better decisions without needing willpower.**
+A personal expense tracker for Android, built around one idea: **make your spending visible so you make better decisions without needing willpower.**
 
----
+Most people earning their first stipend or salary have no idea where the money goes. It just disappears. Cashflow solves this by letting you log transactions manually or automatically via SMS parsing, categorising them, and showing you clear breakdowns — by day, by month, and by week — so patterns become obvious.
 
-## Why this app exists
-
-Most people earning their first stipend or salary have no idea where the money goes. It disappears. Cashflow solves this by automatically reading your bank and UPI SMS messages, categorising transactions, and showing you clear breakdowns — by day, by month, and by week — so patterns become obvious.
-
-The philosophy is simple: **you can't change what you can't see.**
-
----
-
-## How it helps
-
-- **Automatic capture** — No manual logging for known merchants. The app reads SMS the moment you open it and extracts amount, merchant, and date.
-- **Smart memory** — Once you tag an unknown merchant (like a local cafe), the app remembers that mapping forever. The unknown pile shrinks fast.
-- **Friend payments handled** — UPI transfers to people are flagged for you to tag manually, so they go into the right category rather than disappearing.
-- **Thresholds, not strict budgets** — You set a soft limit per category (Food ₹3000, Transport ₹2000). The app shows how close you are, not a hard block.
-- **Weekly history with a donut** — Tap any segment of the donut chart to see how much you spent in that category that week.
-- **Pay yourself first** — Settings lets you set a savings target that comes off the top of your stipend, so you only see your real spendable amount.
+The philosophy is simple: you can't change what you can't see.
 
 ---
 
 ## Features
 
 ### Today Screen
-- Greeting with your name
-- Total spent today vs your daily target with a progress bar
-- In-app banner if any transactions need tagging
-- Category chips showing today's spend by category
-- Full transaction list for the day with category colour tags
-- Flagged transactions (friend payments or unknown merchants) with a "Tag it" prompt
+- Greeting with your name and today's date
+- Total spent today with a live progress bar against your daily target
+- In-app banner when any transactions need tagging
+- Category chips showing today's spend broken down by category
+- Full transaction list for the day with colour-coded category tags
+- Flagged transactions (friend payments or unknown merchants) with a "Tag it" prompt that opens the tagging sheet
 
 ### Monthly Screen
 - Total spent this month vs your monthly threshold
-- Per-category cards — each with amount spent, threshold, and a mini progress bar that turns amber/red as you approach the limit
+- Progress bar that turns amber at 75% and red at 90%
+- Per-category cards — each showing amount spent, threshold set, and a mini progress bar
 - Tap any category card to drill into every transaction under it for that month
-- Top merchants list showing who you spend with most
+- Top merchants list showing who you spend with most and how much
 
 ### History Screen
-- Week-by-week navigation (Prev / Next)
-- Donut chart showing spend by category — tap any coloured segment to see the category name and amount in the centre
+- Week-by-week navigation — go back as many weeks as you like
+- Donut chart built from real SQLite data — tap any coloured segment instantly to see that category's name and spend in the centre
 - Collapsible day rows showing every transaction with category tags
 
 ### Settings Screen
-- Your name (shows in the Today greeting)
+- Your name — tap to edit via modal, reflects immediately in Today's greeting
 - Tracking mode: Automatic (SMS + manual) or Manual only
-- Monthly spend threshold, savings target, daily target
-- Per-category thresholds
-- Fixed expenses (electricity bills etc. that recur every month)
-- Category management — add custom categories
+- Monthly spend threshold, savings target, daily target, monthly stipend — all editable via tap-to-edit modals
+- Per-category thresholds — tap any category to set or update its limit
+- Category management — view all categories, add new ones
 - Notification toggles for untagged banner and threshold alerts
 
 ### Tagging Sheet
 - Slides up when a transaction needs a category
-- Shows all your categories as tappable buttons
+- All categories shown as tappable colour-coded buttons
 - Optional note field (e.g. "dinner with Karthik")
 - "Not an expense" option removes the transaction from totals entirely
-- Add new category inline with a "+" button
+- Merchant memory — once you tag a merchant, the app remembers and auto-applies the category next time
+
+---
+
+## How the data works
+
+Everything is stored locally on the device using SQLite. No data ever leaves your phone. No accounts, no cloud, no breach risk. If someone else installs the app, they get a completely fresh empty database — there is no shared storage of any kind.
+
+### Tables
+
+| Table | Purpose |
+|---|---|
+| `transactions` | Every transaction — amount, merchant, category, date, note, tagged or not |
+| `merchant_map` | Merchant name → category mapping (the memory system) |
+| `categories` | User's category list with colour, dark background colour, and icon |
+| `settings` | Stipend, thresholds, name, mode, category thresholds — one row |
+
+### Merchant memory
+When you tag an unknown merchant (like a local cafe), that mapping is saved to `merchant_map`. The next time a transaction comes in from the same merchant, the category is pre-filled automatically. The unknown pile shrinks fast.
+
+### Data retention
+Transactions older than 90 days are cleaned up on app open to keep storage lean. A week of data is typically under 10KB.
 
 ---
 
@@ -66,13 +72,12 @@ The philosophy is simple: **you can't change what you can't see.**
 
 | Layer | Technology |
 |---|---|
-| Framework | React Native (via Expo) |
+| Framework | React Native via Expo (blank template) |
 | Navigation | React Navigation — Bottom Tabs |
-| Charts | react-native-svg (custom SVG donut) |
-| Icons | @expo/vector-icons (Ionicons) |
-| Safe area handling | react-native-safe-area-context |
-| Local storage (next phase) | expo-sqlite |
-| SMS reading (next phase) | react-native-get-sms-android |
+| Database | expo-sqlite (local SQLite on device) |
+| Charts | react-native-svg — custom SVG donut with tappable arc Path segments |
+| Icons | @expo/vector-icons — Ionicons |
+| Safe area | react-native-safe-area-context |
 
 ---
 
@@ -80,61 +85,33 @@ The philosophy is simple: **you can't change what you can't see.**
 
 ```
 cashflow/
-├── App.js                        # Root — navigation container + tab bar
+├── App.js                          # Root — initialises DB, sets up tab navigator
 └── src/
-    ├── theme.js                  # All colours and category definitions
+    ├── theme.js                    # All colours and category definitions — edit here for visual changes
+    ├── db/
+    │   ├── database.js             # SQLite setup, table creation, seed data
+    │   └── queries.js              # All data access functions used by screens
     ├── components/
-    │   ├── TransactionRow.js     # Single transaction row (used in Today + History)
-    │   └── TagSheet.js           # Bottom sheet for categorising unknown transactions
+    │   ├── TransactionRow.js       # Single transaction row with category tag and flag state
+    │   └── TagSheet.js             # Bottom sheet modal for categorising transactions
     └── screens/
-        ├── TodayScreen.js        # Home — daily spend + transaction list
-        ├── MonthlyScreen.js      # Monthly overview + category drill-down
-        ├── HistoryScreen.js      # Weekly history + donut chart
-        └── SettingsScreen.js     # All user preferences and thresholds
+        ├── TodayScreen.js          # Home — daily spend, live from DB, tags persist
+        ├── MonthlyScreen.js        # Monthly overview with category drill-down
+        ├── HistoryScreen.js        # Weekly history with interactive donut chart
+        └── SettingsScreen.js       # All user preferences, saved to SQLite immediately
 ```
 
 ---
 
-## How the data flows (current phase)
+## If you want to change something
 
-Right now all data is hardcoded as mock arrays inside each screen file. This is intentional — the UI is built and tested first before wiring up real data sources.
+**Colours or category icons** → `src/theme.js` only. Change `C.green` or any value in `CATEGORIES` and it updates everywhere automatically.
 
-```
-Mock arrays → Screen state (useState) → UI
-```
+**Layout or font sizes** → the `StyleSheet` at the top of whichever screen file you're working in.
 
----
+**Database structure** → `src/db/database.js` for table schema, `src/db/queries.js` for how data is read and written.
 
-## Roadmap
-
-### Phase 1 — UI (current)
-All screens built with mock data. Navigation, tagging sheet, drill-downs, donut chart all working.
-
-### Phase 2 — Local database
-Replace mock arrays with SQLite. Tables:
-
-| Table | Purpose |
-|---|---|
-| `transactions` | Every parsed or manually logged transaction |
-| `merchant_map` | Maps merchant name → category (the memory system) |
-| `categories` | User's category list with colours |
-| `settings` | Stipend, thresholds, mode, name etc. |
-
-Cleanup job on app open deletes transactions older than 90 days to keep storage lean.
-
-### Phase 3 — SMS parsing
-- Request `READ_SMS` permission on first launch (Android only)
-- On app open, read SMS inbox since last sync timestamp
-- Regex patterns per bank to extract: amount, merchant/UPI ID, date, debit/credit
-- Known merchants → auto-categorised via `merchant_map`
-- Unknown merchants → flagged as "Needs tagging"
-- Peer UPI transfers (contains `@`) → flagged as friend payment
-
-### Phase 4 — Polish
-- Editable thresholds inline in Settings (tap pencil → number input)
-- Add new category flow (name + colour picker)
-- Month-over-month comparison in Monthly screen
-- Export to CSV
+**Adding a new screen** → create it in `src/screens/`, import it in `App.js`, add a new `Tab.Screen`.
 
 ---
 
@@ -148,16 +125,64 @@ npm install
 npx expo start --clear
 ```
 
-Scan the QR code with **Expo Go** (Android) on the same WiFi network as your laptop. The app hot-reloads on every file save.
+Scan the QR code with **Expo Go** on Android (same WiFi network as your laptop). The app hot-reloads on every file save.
+
+> Requires Node.js v18 or later.
 
 ---
 
-## Design decisions worth noting
+## Building a distributable APK
 
-**Why SMS and not bank API?** Bank APIs in India require account aggregator integrations (expensive, requires user consent flows, regulatory overhead). SMS is local, private, and works for every bank automatically.
+```bash
+# One-time setup
+npm install -g eas-cli
+eas login
+eas build:configure
 
-**Why SQLite and not a cloud backend?** This is a personal finance app — the data should never leave your phone. No accounts, no sync, no breach risk.
+# Build a preview APK (no Play Store needed)
+npx eas build --platform android --profile preview
+```
 
-**Why weekly history and not monthly?** Monthly history with collapsible days would be a very long scroll. Weekly keeps it digestible and encourages a habit of reviewing spend each week.
+EAS builds in the cloud and gives you a download link. Share that link with anyone — they download and install the APK directly. No Play Store required.
 
-**Why thresholds and not strict budgets?** A strict budget that blocks spending is annoying and gets ignored. A threshold that shows you how close you are lets you make the decision yourself, which is more sustainable.
+---
+
+## Roadmap
+
+### Done
+- All four screens wired to SQLite
+- Tagging flow with merchant memory
+- Settings persist immediately — name, thresholds, mode all saved to DB
+- Category drill-down in Monthly
+- Interactive donut chart in History with instant tap response
+- Data seeded on first launch so the app is not empty
+
+### Next — SMS parsing (Phase 3)
+- Request `READ_SMS` permission on first launch (Android only)
+- On app open, read SMS inbox since last sync timestamp
+- Regex patterns per bank to extract amount, merchant or UPI ID, date, debit vs credit
+- Known merchants → auto-categorised via `merchant_map`
+- Unknown merchants → flagged as "Needs tagging"
+- Peer UPI transfers (contains `@`) → flagged as friend payment
+
+### Later
+- Export transactions to CSV
+- Month-over-month comparison in Monthly screen
+- Custom category colour picker
+- iOS support via manual-entry only mode (SMS not available on iOS)
+
+---
+
+## Design decisions
+
+**Why SMS and not bank API?**
+Bank APIs in India require account aggregator integrations — expensive, requires user consent flows, regulatory overhead. SMS is local, private, and works for every bank automatically.
+
+**Why SQLite and not AsyncStorage or a cloud backend?**
+This is a personal finance app. The data should never leave your phone. SQLite supports proper queries (group by, sum, filter by date) which AsyncStorage can't do without pulling everything into memory first.
+
+**Why weekly history and not monthly?**
+Monthly history with collapsible days would be a very long scroll. Weekly keeps it digestible and encourages reviewing spend each week rather than getting a shock at the end of the month.
+
+**Why thresholds and not strict budgets?**
+A strict budget that blocks spending is annoying and gets ignored. A threshold that shows you how close you are lets you make the decision yourself — which is more honest and more sustainable.
